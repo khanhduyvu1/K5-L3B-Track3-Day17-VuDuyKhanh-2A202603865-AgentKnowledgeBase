@@ -45,8 +45,71 @@ def heading_chunks(page: dict, max_chars: int = 2000) -> list[dict]:
         most ~max_chars, each piece keeping the same breadcrumb.
       * Chunk text = breadcrumb + "\\n\\n" + body. Use _chunk() to build the dict.
     """
-    # Part 2 — TODO: walk the lines, track the heading path, flush a chunk per section
-    raise NotImplementedError("TODO(Part 2): walk the lines, track the heading path, flush a chunk per section")
+    title = page["title"]
+    path: list[tuple[int, str]] = []          # heading stack below the H1, e.g. [(2, "Setup"), (3, "Tiles")]
+    body: list[str] = []
+    out: list[dict] = []
+
+    def crumb() -> str:
+        return " > ".join([title] + [t for _, t in path])
+
+    def flush() -> None:
+        text = "\n".join(body).strip()
+        body.clear()
+        if not text:
+            return
+        bc = crumb()
+        for piece in _split(text, max_chars):
+            out.append(_chunk(page, len(out), bc, f"{bc}\n\n{piece}"))
+
+    in_code = False
+    for line in page["markdown"].splitlines():
+        if _FENCE.match(line.strip()):
+            in_code = not in_code
+            body.append(line)
+            continue
+        m = None if in_code else _HEADING.match(line)
+        if not m:
+            body.append(line)
+            continue
+        flush()
+        level, text = len(m.group(1)), m.group(2).strip()
+        if level == 1:                       # the page title: reset the path, never repeat it
+            path.clear()
+            continue
+        while path and path[-1][0] >= level:
+            path.pop()
+        path.append((level, text))
+    flush()
+    return out
+
+
+def _split(text: str, max_chars: int) -> list[str]:
+    """Split a long section on blank lines into pieces of at most ~max_chars (never inside a fence)."""
+    if len(text) <= max_chars:
+        return [text]
+    paras, cur, in_code = [], [], False
+    for line in text.split("\n"):
+        if _FENCE.match(line.strip()):
+            in_code = not in_code
+        if not line.strip() and not in_code:
+            if cur:
+                paras.append("\n".join(cur))
+                cur = []
+            continue
+        cur.append(line)
+    if cur:
+        paras.append("\n".join(cur))
+    pieces, buf = [], ""
+    for p in paras:
+        if buf and len(buf) + 2 + len(p) > max_chars:
+            pieces.append(buf)
+            buf = p
+        else:
+            buf = f"{buf}\n\n{p}" if buf else p
+    if buf:
+        pieces.append(buf)
+    return pieces
 
 
 def _chunk(page: dict, i: int, breadcrumb: str, text: str) -> dict:
