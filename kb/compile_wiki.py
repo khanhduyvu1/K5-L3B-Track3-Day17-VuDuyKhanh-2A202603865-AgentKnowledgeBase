@@ -179,7 +179,7 @@ def compile_topic(topic: str, member_facts: list[tuple[str, str]], related_facts
               f"Related facts from OTHER pages (use them to spot cross-page conflicts):\n{fmt(related_facts)}\n\n"
               f"Near-duplicate pages:\n{dup_text}\n\n"
               "Write the article now. Keep every [slug] citation exactly as given.")
-    return llm.chat(prompt, system=COMPILE_SYSTEM, tier="strong", max_tokens=4000).strip()
+    return llm.chat(prompt, system=COMPILE_SYSTEM, tier="strong", max_tokens=12000).strip()
 
 
 def build(limit: int | None = None) -> dict:
